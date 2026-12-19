@@ -1,4 +1,4 @@
-const CACHE_NAME = 'omniphysics-lab-v4';
+const CACHE_NAME = 'omniphysics-lab-v5';
 const ASSETS = [
   './',
   './index.html',

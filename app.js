@@ -2,8 +2,13 @@
  * OmniPhysics Lab — Application Controller, Interactive Tools & Multi-Layer Renderer
  */
 
+const isNativeApp = Boolean(typeof window !== 'undefined' && window.Capacitor?.isNativePlatform?.());
+const isCoarsePointerDevice = () => Boolean(
+  typeof window !== 'undefined' && window.matchMedia && window.matchMedia('(pointer: coarse)').matches
+);
+
 const TOOL_DESCRIPTIONS = {
-  grab: 'Grab & Fling — Drag any particle, cloth, or structure; Right-click or 2-finger tap for shockwave.',
+  grab: 'Grab & Fling — Left-click & drag any particle, cloth, or structure; Right-click for instant shockwave.',
   shockwave: 'Shockwave — Detonate high-pressure acoustic blast wave that shatters brittle bonds & launches matter.',
   heat_laser: 'Heat Laser — Focus 2500°C thermal energy beam (melts ice, boils water, expands balloons, ignites fuel).',
   cryo_beam: 'Cryo Freeze — Rapidly cool matter to -180°C (freezes water to ice, condenses steam, shrinks gas balloons).',
@@ -33,6 +38,21 @@ const TOOL_DESCRIPTIONS = {
   magnet_beacon: 'Magnet Dipole — Local magnetic field source that curls plasma and attracts steel.',
   wormhole: 'Wormhole Pair — Click once to place Entry portal, click again to place linked Exit portal.'
 };
+
+const TOUCH_TOOL_DESCRIPTIONS = {
+  grab: 'Grab & Fling — Drag to grab & fling; Two-finger tap for instant radial shockwave.',
+  shockwave: 'Shockwave — Tap to detonate a high-pressure blast wave that shatters brittle bonds & launches matter.',
+  vortex_gun: 'Vortex Swirl — Drag to generate local aerodynamic tornado torque around your finger.',
+  rope: 'Suspension Rope — Touch & drag to string a high-strength conductive steel suspension cable.',
+  wormhole: 'Wormhole Pair — Tap once to place Entry portal, tap again to place linked Exit portal.'
+};
+
+function getToolDescription(toolKey) {
+  if (isCoarsePointerDevice() && TOUCH_TOOL_DESCRIPTIONS[toolKey]) {
+    return TOUCH_TOOL_DESCRIPTIONS[toolKey];
+  }
+  return TOOL_DESCRIPTIONS[toolKey] || toolKey;
+}
 
 class OmniPhysicsApp {
   constructor() {
@@ -73,14 +93,22 @@ class OmniPhysicsApp {
     this.lastTime = performance.now();
     this.fps = 60;
     this.frameCount = 0;
+    this.lowFpsDurationMs = 0;
+    this.highFpsDurationMs = 0;
+    this.perfSafeguardActive = false;
 
     this.bindUI();
     this.bindCanvasEvents();
     this.bindTiltAndShare();
+    this.updateToolHint();
 
-    // Update initial hint for touch/desktop
-    const hintBox = document.getElementById('hud-tool-hint');
-    if (hintBox) hintBox.innerHTML = `<strong>Tool:</strong> ${TOOL_DESCRIPTIONS.grab}`;
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(pointer: coarse)');
+      mq.addEventListener?.('change', () => {
+        this.updateToolHint();
+        this.resizeCanvas();
+      });
+    }
 
     // Load default scenario
     SCENARIOS.kitchen_sink(this.world);
@@ -94,12 +122,19 @@ class OmniPhysicsApp {
     requestAnimationFrame((t) => this.loop(t));
   }
 
+  updateToolHint() {
+    const hintBox = document.getElementById('hud-tool-hint');
+    if (!hintBox) return;
+    hintBox.innerHTML = `<strong>Tool:</strong> ${getToolDescription(this.activeTool)}`;
+  }
+
   resizeCanvas() {
     const stage = this.canvas.parentElement;
     const rect = stage.getBoundingClientRect();
     const nextViewW = Math.max(300, Math.floor(rect.width));
     const nextViewH = Math.max(240, Math.floor(rect.height));
-    const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const maxDpr = isCoarsePointerDevice() ? 1.5 : 2;
+    const nextDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     const targetW = Math.floor(nextViewW * nextDpr);
     const targetH = Math.floor(nextViewH * nextDpr);
     if (this.canvas.width === targetW && this.canvas.height === targetH) return;
@@ -176,8 +211,7 @@ class OmniPhysicsApp {
         btn.classList.add('active');
         this.activeTool = btn.dataset.tool;
         this.pendingWormhole = null;
-        const desc = TOOL_DESCRIPTIONS[this.activeTool] || this.activeTool;
-        hintBox.innerHTML = `<strong>Tool:</strong> ${desc}`;
+        this.updateToolHint();
         if (window.innerWidth <= 960) closeDrawers();
       });
     });
@@ -196,9 +230,17 @@ class OmniPhysicsApp {
       vBrushPower.textContent = this.brushPower;
     });
 
+    const resetPerfSafeguard = () => {
+      this.perfSafeguardActive = false;
+      this.lowFpsDurationMs = 0;
+      this.highFpsDurationMs = 0;
+      this.world.dynamicParticleCap = null;
+    };
+
     const loadScenarioKey = (key) => {
       if (SCENARIOS[key]) {
         if (this.tiltGravityActive && this.toggleTiltGravity) this.toggleTiltGravity(false);
+        resetPerfSafeguard();
         SCENARIOS[key](this.world);
         this.syncSlidersFromWorld();
       }
@@ -213,6 +255,7 @@ class OmniPhysicsApp {
     });
 
     document.getElementById('btn-clear').addEventListener('click', () => {
+      resetPerfSafeguard();
       this.world.clear();
       this.pushToast('World Cleared', '#94a3b8');
     });
@@ -341,8 +384,15 @@ class OmniPhysicsApp {
     const btnCopy = document.getElementById('btn-copy-link');
     const qrCanvas = document.getElementById('qr-canvas');
     const qrCaption = document.getElementById('qr-caption');
+    const installSteps = document.getElementById('browser-install-steps');
+
+    if (isNativeApp) {
+      if (installSteps) installSteps.hidden = true;
+      if (btnInstall) btnInstall.hidden = true;
+    }
 
     window.addEventListener('beforeinstallprompt', (e) => {
+      if (isNativeApp) return;
       e.preventDefault();
       this.deferredInstallPrompt = e;
       if (btnInstall) btnInstall.hidden = false;
@@ -454,7 +504,7 @@ class OmniPhysicsApp {
 
     this.activePointerId = null;
     this.lastStampPos = null;
-    this.touchPointers = new Set();
+    this.touchPointers = new Map();
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     this.canvas.addEventListener('pointerdown', (e) => {
@@ -468,10 +518,16 @@ class OmniPhysicsApp {
       }
 
       if (e.pointerType !== 'mouse') {
-        this.touchPointers.add(e.pointerId);
-        // Two-finger tap triggers instant radial shockwave on mobile/tablets!
+        this.touchPointers.set(e.pointerId, pos);
+        // Two-finger tap triggers instant radial shockwave at the touch centroid!
         if (this.touchPointers.size === 2) {
-          this.world.triggerShockwave(pos.x, pos.y, this.brushRadius * 4.5, 18, 220);
+          const pts = Array.from(this.touchPointers.values());
+          const cx = (pts[0].x + pts[1].x) * 0.5;
+          const cy = (pts[0].y + pts[1].y) * 0.5;
+          this.mouse.down = false;
+          this.grabbedParticles = [];
+          this.ropeDragStart = null;
+          this.world.triggerShockwave(cx, cy, this.brushRadius * 4.5, 18, 220);
           this.pushToast('💥 Two-Finger Shockwave!', '#fb923c');
           return;
         }
@@ -501,9 +557,12 @@ class OmniPhysicsApp {
     });
 
     window.addEventListener('pointermove', (e) => {
+      const pos = getPos(e);
+      if (e.pointerType !== 'mouse' && this.touchPointers.has(e.pointerId)) {
+        this.touchPointers.set(e.pointerId, pos);
+      }
       if (this.activePointerId !== null && e.pointerId !== this.activePointerId) return;
       if (e.pointerType === 'mouse') this.mouse.visible = true;
-      const pos = getPos(e);
       this.mouse.px = this.mouse.x;
       this.mouse.py = this.mouse.y;
       this.mouse.x = pos.x;
@@ -668,7 +727,9 @@ class OmniPhysicsApp {
         sand: 'SAND', acid: 'ACID', plasma_pos: 'PLASMA_POS', plasma_neg: 'PLASMA_NEG'
       };
       const matKey = matMap[t];
-      const count = Math.max(1, Math.floor(this.brushPower * 0.6));
+      const count = this.perfSafeguardActive
+        ? 1
+        : Math.max(1, Math.floor(this.brushPower * 0.6));
       for (let i = 0; i < count; i++) {
         const ang = Math.random() * Math.PI * 2;
         const dist = Math.random() * r * 0.75;
@@ -741,8 +802,11 @@ class OmniPhysicsApp {
     const world = this.world;
 
     // 1. Background Clear / Motion Trails
-    if (this.overlays.trails) {
+    if (this.overlays.trails && !this.perfSafeguardActive) {
       ctx.fillStyle = 'rgba(7, 10, 18, 0.22)';
+      ctx.fillRect(0, 0, W, H);
+    } else if (this.overlays.trails && this.perfSafeguardActive) {
+      ctx.fillStyle = 'rgba(7, 10, 18, 0.45)';
       ctx.fillRect(0, 0, W, H);
     } else {
       ctx.clearRect(0, 0, W, H);
@@ -879,7 +943,7 @@ class OmniPhysicsApp {
     // 8. Particles (Matter, SPH Fluids, Gases, Plasma, Neutrons)
     const thermalMode = this.overlays.thermal;
     const velMode = this.overlays.velocity;
-    const glowMode = this.overlays.glow;
+    const glowMode = this.overlays.glow && !this.perfSafeguardActive;
 
     for (let i = 0; i < world.particles.length; i++) {
       const p = world.particles[i];
@@ -1042,8 +1106,32 @@ class OmniPhysicsApp {
   loop(now) {
     const dtMs = now - this.lastTime;
     this.lastTime = now;
-    if (dtMs > 0) {
+    if (dtMs > 0 && dtMs < 500) {
       this.fps = this.fps * 0.9 + (1000 / dtMs) * 0.1;
+
+      // Mobile low-FPS adaptive performance safeguard (< 30 FPS for > 2s)
+      const isMobileDevice = isCoarsePointerDevice() || this.viewWidth <= 960;
+      if (isMobileDevice && !this.paused) {
+        if (this.fps < 30) {
+          this.lowFpsDurationMs += dtMs;
+          this.highFpsDurationMs = 0;
+          if (!this.perfSafeguardActive && this.lowFpsDurationMs > 2000) {
+            this.perfSafeguardActive = true;
+            this.world.dynamicParticleCap = 1100;
+            this.pushToast('⚡ Mobile Performance Safeguard: Reduced glow & capped particles', '#38bdf8');
+          }
+        } else {
+          this.lowFpsDurationMs = Math.max(0, this.lowFpsDurationMs - dtMs * 0.5);
+          if (this.perfSafeguardActive && this.fps > 48) {
+            this.highFpsDurationMs += dtMs;
+            if (this.highFpsDurationMs > 4000) {
+              this.perfSafeguardActive = false;
+              this.world.dynamicParticleCap = null;
+              this.highFpsDurationMs = 0;
+            }
+          }
+        }
+      }
     }
 
     this.applyContinuousTool();

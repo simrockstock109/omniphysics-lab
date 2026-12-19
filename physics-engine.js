@@ -264,6 +264,8 @@ class PhysicsWorld {
     this.energyStats = { kinetic: 0, thermal: 0, potential: 0 };
     this.phaseCounts = { solid: 0, liquid: 0, gas: 0 };
     this.bondedParticles = new WeakSet();
+    this.dynamicParticleCap = null;
+    this.lastHapticTime = 0;
   }
 
   logEvent(text, color = '#fb923c') {
@@ -308,8 +310,18 @@ class PhysicsWorld {
     return false;
   }
 
+  triggerHaptic(ms = 15) {
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - this.lastHapticTime < 65) return;
+    this.lastHapticTime = now;
+    try {
+      if (typeof navigator !== 'undefined') navigator.vibrate?.(ms);
+    } catch (_) {}
+  }
+
   addParticle(x, y, matKey, opts = {}) {
-    const cap = this.width < 640 ? 1750 : 2500;
+    const defaultCap = this.width < 640 ? 1750 : 2500;
+    const cap = this.dynamicParticleCap ? Math.min(defaultCap, this.dynamicParticleCap) : defaultCap;
     if (this.particles.length >= cap) {
       if (!this.evictOldestParticle()) return null;
     }
@@ -328,6 +340,7 @@ class PhysicsWorld {
   }
 
   triggerShockwave(x, y, radius = 140, power = 16, heat = 180) {
+    this.triggerHaptic(15);
     this.shockwaves.push({ x, y, r: 6, maxR: radius, power, alpha: 1.0 });
     const r2 = radius * radius;
     for (let i = 0; i < this.particles.length; i++) {
@@ -876,6 +889,7 @@ class PhysicsWorld {
           vy: Math.sin(ang) * speed
         });
       }
+      this.triggerHaptic(15);
       this.logEvent('☢️ U-235 Fission Event! Daughter Neutrons + Thermal Blast', '#22c55e');
       return;
     }
@@ -982,6 +996,7 @@ class PhysicsWorld {
         const ex = p.x, ey = p.y;
         const pwr = p.mat.blastPower || 18;
         p.setMaterial('FIRE', 1600);
+        this.triggerHaptic(15);
         this.triggerShockwave(ex, ey, 145, pwr, 420);
         if (Math.random() < 0.25) {
           this.logEvent('💥 C4 Explosive Detonation! Shockwave + Thermal Pulse', '#ef4444');
