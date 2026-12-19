@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1120" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="OmniPhysics" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>OmniPhysics Lab — Coupled Multi-Physics Sandbox</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div id="app-container">
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-icon">⚛</div>
+        <div>
+          <h1>OMNIPHYSICS LAB</h1>
+          <span class="subtitle">10-Domain Coupled Multi-Physics Simulation Engine</span>
+        </div>
+      </div>
+
+      <div class="scenario-bar">
+        <label for="scenario-select">Preset Scenario:</label>
+        <select id="scenario-select">
+          <option value="kitchen_sink">1. Ultimate Chaos: All Physics Colliding</option>
+          <option value="volcano_glacier">2. Thermodynamics: Magma Eruption vs. Ice Glacier & Ocean</option>
+          <option value="bridge_meteor">3. Structural & SPH: Suspension Bridge vs. Flood & Meteor Strike</option>
+          <option value="steam_balloon">4. Gas Law (PV=nRT): Heated Pressure Balloons & Steam Kettle</option>
+          <option value="electromagnetic">5. Electromagnetism: Cyclotron Plasma, Lightning Arcs & Conductors</option>
+          <option value="black_hole">6. Relativistic Tidal Forces: Black Hole Spaghettification of Soft Bodies</option>
+          <option value="chemical_nuclear">7. Reactions: Acid Vat, Gunpowder Fuse & Fission Chain Reaction</option>
+          <option value="wormhole_vortex">8. Topology & Aero: Wormhole Portal Loop & Tornado Vortex</option>
+        </select>
+        <button id="btn-load-scenario" class="btn primary" title="Reload selected scenario">🔄 <span class="desktop-inline">Replay</span></button>
+        <button id="btn-clear" class="btn danger" title="Clear world">🗑 <span class="desktop-inline">Clear</span></button>
+      </div>
+
+      <div class="sim-controls">
+        <button id="btn-toggle-tools" class="btn mobile-only" aria-label="Toggle Tools">🛠 Tools</button>
+        <button id="btn-play-pause" class="btn accent">⏸ Pause</button>
+        <button id="btn-step" class="btn desktop-only">⏭ Step</button>
+        <button id="btn-chaos-burst" class="btn warning" title="Inject random multi-physics anomaly">⚡ Burst</button>
+        <button id="btn-tilt-gravity" class="btn mobile-only" title="Tilt phone/tablet to control gravity">📱 Tilt</button>
+        <button id="btn-toggle-laws" class="btn mobile-only" aria-label="Toggle Physics Settings">⚙️ Laws</button>
+        <button id="btn-share-app" class="btn share-btn" title="Share link, QR code & phone install guide">📲 <span class="desktop-inline">Share / App</span></button>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <div id="mobile-backdrop" class="mobile-backdrop"></div>
+      <aside class="side-panel left-panel">
+        <div class="drawer-header mobile-only">
+          <span>🛠 Tools & Matter</span>
+          <button class="btn btn-close-drawer" data-close-drawer>✕ Done</button>
+        </div>
+        <div class="panel-section">
+          <h2>🛠 Interaction Tool / Brush</h2>
+          <div class="brush-size-row">
+            <label>Brush Radius: <span id="val-brush-size">28</span>px</label>
+            <input type="range" id="slider-brush-size" min="8" max="100" value="28" />
+          </div>
+          <div class="brush-size-row">
+            <label>Spawn Rate / Intensity: <span id="val-brush-power">5</span></label>
+            <input type="range" id="slider-brush-power" min="1" max="15" value="5" />
+          </div>
+        </div>
+
+        <div class="panel-section scrollable">
+          <h3>🖐 Direct Manipulation</h3>
+          <div class="tool-grid" id="tools-manipulation">
+            <button class="tool-btn active" data-tool="grab"><span class="icon">🖐</span><span>Grab & Fling</span></button>
+            <button class="tool-btn" data-tool="shockwave"><span class="icon">💥</span><span>Shockwave</span></button>
+            <button class="tool-btn" data-tool="heat_laser"><span class="icon">🔥</span><span>Heat Laser</span></button>
+            <button class="tool-btn" data-tool="cryo_beam"><span class="icon">❄️</span><span>Cryo Freeze</span></button>
+            <button class="tool-btn" data-tool="vortex_gun"><span class="icon">🌪</span><span>Vortex Swirl</span></button>
+            <button class="tool-btn" data-tool="cutter"><span class="icon">✂️</span><span>Bond Cutter</span></button>
+            <button class="tool-btn" data-tool="eraser"><span class="icon">🧹</span><span>Eraser</span></button>
+          </div>
+
+          <h3>💧 Fluids, Gases & Phase Matter</h3>
+          <div class="tool-grid">
+            <button class="tool-btn" data-tool="water"><span class="icon">💧</span><span>Water (SPH)</span></button>
+            <button class="tool-btn" data-tool="lava"><span class="icon">🌋</span><span>Magma / Lava</span></button>
+            <button class="tool-btn" data-tool="ice"><span class="icon">🧊</span><span>Ice Block</span></button>
+            <button class="tool-btn" data-tool="steam"><span class="icon">☁️</span><span>Steam Gas</span></button>
+            <button class="tool-btn" data-tool="oil"><span class="icon">🛢</span><span>Flammable Oil</span></button>
+            <button class="tool-btn" data-tool="sand"><span class="icon">⏳</span><span>Granular Sand</span></button>
+          </div>
+
+          <h3>🏗 Soft Bodies, Cloth & Structures</h3>
+          <div class="tool-grid">
+            <button class="tool-btn" data-tool="soft_jelly"><span class="icon">🟩</span><span>Soft Jelly</span></button>
+            <button class="tool-btn" data-tool="gas_balloon"><span class="icon">🎈</span><span>PV=nRT Balloon</span></button>
+            <button class="tool-btn" data-tool="cloth"><span class="icon">🏳️</span><span>Tearable Cloth</span></button>
+            <button class="tool-btn" data-tool="rope"><span class="icon">🪢</span><span>Rope / Cable</span></button>
+            <button class="tool-btn" data-tool="wood_box"><span class="icon">📦</span><span>Wood Crate</span></button>
+            <button class="tool-btn" data-tool="steel_girder"><span class="icon">🔩</span><span>Steel Wall</span></button>
+            <button class="tool-btn" data-tool="boulder"><span class="icon">🪨</span><span>Heavy Boulder</span></button>
+            <button class="tool-btn" data-tool="glass_pane"><span class="icon">🪟</span><span>Brittle Glass</span></button>
+          </div>
+          <h3>⚡ Electromagnetism, Reactions & Singularities</h3>
+          <div class="tool-grid">
+            <button class="tool-btn" data-tool="plasma_pos"><span class="icon">➕</span><span>+Plasma Ion</span></button>
+            <button class="tool-btn" data-tool="plasma_neg"><span class="icon">➖</span><span>-Electron Beam</span></button>
+            <button class="tool-btn" data-tool="gunpowder"><span class="icon">🧨</span><span>Explosive C4</span></button>
+            <button class="tool-btn" data-tool="acid"><span class="icon">🧪</span><span>Corrosive Acid</span></button>
+            <button class="tool-btn" data-tool="uranium"><span class="icon">☢️</span><span>Uranium-235</span></button>
+            <button class="tool-btn" data-tool="black_hole"><span class="icon">🕳</span><span>Black Hole</span></button>
+            <button class="tool-btn" data-tool="magnet_beacon"><span class="icon">🧲</span><span>Magnet Dipole</span></button>
+            <button class="tool-btn" data-tool="wormhole"><span class="icon">🌀</span><span>Wormhole Pair</span></button>
+          </div>
+        </div>
+      </aside>
+
+      <main class="canvas-stage">
+        <canvas id="sim-canvas"></canvas>
+
+        <div class="hud-telemetry">
+          <div class="stat-item"><span class="stat-label">FPS</span><span id="stat-fps" class="stat-val">60</span></div>
+          <div class="stat-item"><span class="stat-label">Nodes</span><span id="stat-particles" class="stat-val">0</span></div>
+          <div class="stat-item"><span class="stat-label">Bonds</span><span id="stat-springs" class="stat-val">0</span></div>
+          <div class="stat-item"><span class="stat-label">Avg Temp</span><span id="stat-temp" class="stat-val">22°C</span></div>
+          <div class="stat-item"><span class="stat-label">Reactions</span><span id="stat-reactions" class="stat-val">0</span></div>
+        </div>
+
+        <div class="hud-tool-hint" id="hud-tool-hint">
+          <strong>Tool: Grab & Fling</strong> — Left-click & drag objects; Right-click for instant radial shockwave.
+        </div>
+
+        <div class="hud-event-feed" id="event-feed"></div>
+      </main>
+      <aside class="side-panel right-panel">
+        <div class="drawer-header mobile-only">
+          <span>⚙️ Physics Laws & Overlays</span>
+          <button class="btn btn-close-drawer" data-close-drawer>✕ Done</button>
+        </div>
+        <div class="panel-section">
+          <h2>👁 Visual Diagnostics & Overlays</h2>
+          <div class="toggle-grid">
+            <label class="toggle-pill"><input type="checkbox" id="chk-thermal" /> <span>🌡 Thermal Vision</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="chk-velocity" /> <span>🏹 Velocity Vectors</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="chk-stress" checked /> <span>📐 Bond Stress</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="chk-fields" checked /> <span>🧭 EM/Gravity Field</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="chk-glow" checked /> <span>✨ HDR Glow/Arcs</span></label>
+            <label class="toggle-pill"><input type="checkbox" id="chk-trails" /> <span>☄️ Motion Trails</span></label>
+          </div>
+        </div>
+
+        <div class="panel-section scrollable">
+          <div class="section-heading-row">
+            <h2>⚙️ Coupled Physics Laws</h2>
+            <button id="btn-reset-laws" class="btn-mini" title="Reset physics laws to Earth defaults">↺ Reset</button>
+          </div>
+          <div class="control-group">
+            <label>Vertical Gravity (gy): <span id="val-grav-y">9.8</span> m/s²</label>
+            <input type="range" id="slider-grav-y" min="-15" max="25" step="0.5" value="9.8" />
+          </div>
+          <div class="control-group">
+            <label>Horizontal Gravity (gx): <span id="val-grav-x">0.0</span> m/s²</label>
+            <input type="range" id="slider-grav-x" min="-15" max="15" step="0.5" value="0.0" />
+          </div>
+          <div class="control-group">
+            <label>Magnetic Field (Bz Lorentz): <span id="val-mag-b">0.0</span> T</label>
+            <input type="range" id="slider-mag-b" min="-5" max="5" step="0.2" value="0.0" />
+          </div>
+          <div class="control-group">
+            <label>Coulomb Electrostatic (ke): <span id="val-coulomb">1.0</span>x</label>
+            <input type="range" id="slider-coulomb" min="0" max="3" step="0.1" value="1.0" />
+          </div>
+          <div class="control-group">
+            <label>Thermal Conduction Rate: <span id="val-heat-rate">1.0</span>x</label>
+            <input type="range" id="slider-heat-rate" min="0" max="3" step="0.1" value="1.0" />
+          </div>
+          <div class="control-group">
+            <label>Ambient World Temp: <span id="val-ambient-temp">20</span>°C</label>
+            <input type="range" id="slider-ambient-temp" min="-100" max="300" step="5" value="20" />
+          </div>
+          <div class="control-group">
+            <label>Fluid SPH Pressure: <span id="val-sph">1.0</span>x</label>
+            <input type="range" id="slider-sph" min="0.2" max="2.5" step="0.1" value="1.0" />
+          </div>
+          <div class="control-group">
+            <label>Wind Tunnel Force: <span id="val-wind">0.0</span></label>
+            <input type="range" id="slider-wind" min="-10" max="10" step="0.5" value="0.0" />
+          </div>
+          <div class="control-group">
+            <label>Time Dilation (dt): <span id="val-timescale">1.0</span>x</label>
+            <input type="range" id="slider-timescale" min="0.1" max="2.0" step="0.1" value="1.0" />
+          </div>
+          <div class="control-group">
+            <label>Boundary Mode:</label>
+            <select id="select-boundary">
+              <option value="solid">Solid Insulated Walls</option>
+              <option value="heated_floor">Geothermal Hot Floor (600°C)</option>
+              <option value="cryo_walls">Cryogenic Walls (-120°C)</option>
+              <option value="wrap">Periodic Toroidal Wrap-Around</option>
+            </select>
+          </div>
+
+          <div class="energy-monitor">
+            <h3>📊 Real-Time System Energy & Phases</h3>
+            <canvas id="energy-chart" width="250" height="90"></canvas>
+            <div class="energy-legend">
+              <span class="leg-ke">■ Kinetic</span>
+              <span class="leg-th">■ Thermal</span>
+              <span class="leg-pe">■ Elastic/Field</span>
+            </div>
+            <div class="phase-breakdown" id="phase-breakdown">
+              <span>Solid: 0</span>
+              <span>Liquid: 0</span>
+              <span>Gas/Plasma: 0</span>
+            </div>
+          </div>
+
+          <div class="physics-matrix-info">
+            <h3>🔗 Active Cross-Physics Couplings</h3>
+            <ul>
+              <li><strong>Thermo ↔ SPH:</strong> Ice melts to water (&gt;0°C), boils to buoyant steam (&gt;100°C), condenses to rain.</li>
+              <li><strong>Thermo ↔ Ideal Gas (PV=nRT):</strong> Heating balloons raises pressure until tensile rupture.</li>
+              <li><strong>Magma ↔ Water:</strong> Quenches into solid basalt crust with steam explosions.</li>
+              <li><strong>EM ↔ Plasma/Metals:</strong> Lorentz force curls ions; high voltage arcs lightning through conductors.</li>
+              <li><strong>Gravity ↔ Soft Body:</strong> Black hole 1/r² gradient induces tidal spaghettification.</li>
+              <li><strong>Nuclear/Chem ↔ Shockwave:</strong> Neutrons trigger U-235 fission heat + blast waves that shatter glass.</li>
+            </ul>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+
+  <!-- Share & Install App Modal -->
+  <div id="share-modal" class="modal-overlay" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="share-modal-title">
+      <div class="modal-header">
+        <h2 id="share-modal-title">📲 Share & Set Up on Phones / Tablets</h2>
+        <button id="btn-close-share" class="btn-mini" aria-label="Close">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="qr-box">
+          <canvas id="qr-canvas" width="180" height="180"></canvas>
+          <span id="qr-caption" class="qr-caption">Point any phone/iPad camera here to open</span>
+        </div>
+        <div class="share-actions">
+          <button id="btn-install-pwa" class="btn primary full-w" hidden>⬇️ Install App Now</button>
+          <button id="btn-native-share" class="btn primary full-w">📤 Share Link (Text / AirDrop)</button>
+          <button id="btn-copy-link" class="btn full-w">🔗 Copy Link</button>
+        </div>
+        <div class="install-steps">
+          <div class="step-card">
+            <strong>🍎 iPhone &amp; iPad (Safari)</strong>
+            <p>Tap the <strong>Share</strong> button <span class="badge">⬆️</span> in Safari, then tap <strong>Add to Home Screen</strong>.</p>
+          </div>
+          <div class="step-card">
+            <strong>🤖 Android / Chromebook (Chrome)</strong>
+            <p>Tap the <strong>⋮ Menu</strong> (top-right), then tap <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="physics-engine.js"></script>
+  <script src="scenarios.js"></script>
+  <script src="qr.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1')) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      });
+    }
+  </script>
+</body>
+</html>
