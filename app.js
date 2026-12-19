@@ -87,17 +87,27 @@ class OmniPhysicsApp {
     this.syncSlidersFromWorld();
 
     window.addEventListener('resize', () => this.resizeCanvas());
+    if (typeof ResizeObserver !== 'undefined') {
+      this._ro = new ResizeObserver(() => this.resizeCanvas());
+      this._ro.observe(this.canvas.parentElement);
+    }
     requestAnimationFrame((t) => this.loop(t));
   }
 
   resizeCanvas() {
     const stage = this.canvas.parentElement;
     const rect = stage.getBoundingClientRect();
-    this.viewWidth = Math.max(300, Math.floor(rect.width));
-    this.viewHeight = Math.max(240, Math.floor(rect.height));
-    this.dpr = Math.min(window.devicePixelRatio || 1, 2);
-    this.canvas.width = Math.floor(this.viewWidth * this.dpr);
-    this.canvas.height = Math.floor(this.viewHeight * this.dpr);
+    const nextViewW = Math.max(300, Math.floor(rect.width));
+    const nextViewH = Math.max(240, Math.floor(rect.height));
+    const nextDpr = Math.min(window.devicePixelRatio || 1, 2);
+    const targetW = Math.floor(nextViewW * nextDpr);
+    const targetH = Math.floor(nextViewH * nextDpr);
+    if (this.canvas.width === targetW && this.canvas.height === targetH) return;
+    this.viewWidth = nextViewW;
+    this.viewHeight = nextViewH;
+    this.dpr = nextDpr;
+    this.canvas.width = targetW;
+    this.canvas.height = targetH;
     this.ctx.setTransform(this.dpr, 0, 0, this.dpr, 0, 0);
     if (this.world) {
       this.world.width = this.viewWidth;
@@ -443,12 +453,19 @@ class OmniPhysicsApp {
     };
 
     this.activePointerId = null;
+    this.lastStampPos = null;
     this.touchPointers = new Set();
     this.canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
     this.canvas.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       const pos = getPos(e);
+
+      // Self-heal any stale pointer lock if no button/touch is currently active
+      if (!this.mouse.down && !this.mouse.rightDown) {
+        this.activePointerId = null;
+        if (e.pointerType !== 'mouse') this.touchPointers.clear();
+      }
 
       if (e.pointerType !== 'mouse') {
         this.touchPointers.add(e.pointerId);
@@ -479,6 +496,7 @@ class OmniPhysicsApp {
       }
 
       this.mouse.down = true;
+      this.lastStampPos = { x: pos.x, y: pos.y };
       this.handleToolClick(pos.x, pos.y);
     });
 
@@ -515,11 +533,13 @@ class OmniPhysicsApp {
       }
       this.mouse.down = false;
       this.mouse.rightDown = false;
+      this.lastStampPos = null;
       this.grabbedParticles = [];
     };
 
     window.addEventListener('pointerup', endPointer);
     window.addEventListener('pointercancel', endPointer);
+    this.canvas.addEventListener('lostpointercapture', endPointer);
   }
 
   handleToolClick(x, y) {
@@ -556,7 +576,12 @@ class OmniPhysicsApp {
     } else if (t === 'gunpowder') {
       W.spawnLatticeBlock(x, y, 3, 3, 11, 'C4', { stiffness: 0.78, maxStrain: 1.7 });
     } else if (t === 'uranium') {
-      W.spawnLatticeBlock(x, y, 3, 3, 12, 'URANIUM', { stiffness: 0.75, maxStrain: 2.0 });
+      W.spawnLatticeBlock(x, y, 4, 4, 12, 'URANIUM', { stiffness: 0.75, maxStrain: 2.0 });
+      const ang = Math.random() * Math.PI * 2;
+      W.addParticle(x + Math.cos(ang) * 10, y + Math.sin(ang) * 10, 'NEUTRON', {
+        vx: -Math.cos(ang) * 3.8,
+        vy: -Math.sin(ang) * 3.8
+      });
     } else if (t === 'black_hole') {
       W.singularities.push({ x, y, type: 'black_hole', strength: 480, horizonRadius: 18 });
       this.pushToast('🕳 Gravitational Black Hole Singularity Spawned', '#c084fc');
@@ -660,6 +685,12 @@ class OmniPhysicsApp {
       }
       if (!tooClose) {
         W.addParticle(x, y, 'STEEL', { pinned: true, radius: 7 });
+      }
+    } else if (['ice', 'soft_jelly', 'gas_balloon', 'wood_box', 'boulder', 'glass_pane', 'gunpowder', 'uranium'].includes(t)) {
+      // Allow dragging to stamp blocks smoothly every ~62px
+      if (!this.lastStampPos || Math.hypot(x - this.lastStampPos.x, y - this.lastStampPos.y) >= 62) {
+        this.lastStampPos = { x, y };
+        this.handleToolClick(x, y);
       }
     } else if (t === 'eraser') {
       const er2 = (r * 1.15) ** 2;

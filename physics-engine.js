@@ -263,6 +263,7 @@ class PhysicsWorld {
     this.reactionCount = 0;
     this.energyStats = { kinetic: 0, thermal: 0, potential: 0 };
     this.phaseCounts = { solid: 0, liquid: 0, gas: 0 };
+    this.bondedParticles = new WeakSet();
   }
 
   logEvent(text, color = '#fb923c') {
@@ -277,6 +278,7 @@ class PhysicsWorld {
   clear() {
     this.particles = [];
     this.springs = [];
+    this.bondedParticles = new WeakSet();
     this.pressurizedBodies = [];
     this.singularities = [];
     this.wormholes = [];
@@ -284,9 +286,33 @@ class PhysicsWorld {
     this.lightningArcs = [];
     this.reactionCount = 0;
   }
+  evictOldestParticle() {
+    // 1st pass: prefer unpinned, unbonded short-lived / fluid / gas / granular particles
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      if (!p.pinned && !this.bondedParticles.has(p) && p.matKey !== 'URANIUM' && p.matKey !== 'C4') {
+        p.dead = true;
+        this.particles.splice(i, 1);
+        return true;
+      }
+    }
+    // 2nd pass: any unpinned particle
+    for (let i = 0; i < this.particles.length; i++) {
+      const p = this.particles[i];
+      if (!p.pinned) {
+        p.dead = true;
+        this.particles.splice(i, 1);
+        return true;
+      }
+    }
+    return false;
+  }
+
   addParticle(x, y, matKey, opts = {}) {
-    const cap = this.width < 640 ? 1650 : 2400;
-    if (this.particles.length >= cap) return null;
+    const cap = this.width < 640 ? 1750 : 2500;
+    if (this.particles.length >= cap) {
+      if (!this.evictOldestParticle()) return null;
+    }
     const p = new Particle(x, y, matKey, opts);
     this.particles.push(p);
     return p;
@@ -294,6 +320,8 @@ class PhysicsWorld {
 
   addSpring(a, b, opts = {}) {
     if (!a || !b || a === b) return null;
+    this.bondedParticles.add(a);
+    this.bondedParticles.add(b);
     const s = new SpringBond(a, b, opts);
     this.springs.push(s);
     return s;
@@ -923,7 +951,7 @@ class PhysicsWorld {
 
       p.temp += (amb - p.temp) * 0.0012 * dt;
 
-      if (p.matKey === 'URANIUM' && Math.random() < 0.0018) {
+      if (p.matKey === 'URANIUM' && Math.random() < 0.0032) {
         const ang = Math.random() * Math.PI * 2;
         this.addParticle(p.x + Math.cos(ang) * 7, p.y + Math.sin(ang) * 7, 'NEUTRON', {
           vx: Math.cos(ang) * 4.5,
